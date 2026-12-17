@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up E-Bike Laden",
+        "description": "After you confirm, \"E-Bike Laden\" appears in the sidebar. Add batteries and plugs there under settings. The app itself is in German."
+      }
+    },
+    "abort": { "already_configured": "E-Bike Laden is already set up.", "single_instance_allowed": "E-Bike Laden is already set up." }
+  }
+}

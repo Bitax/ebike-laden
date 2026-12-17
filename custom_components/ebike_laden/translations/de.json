@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "E-Bike Laden einrichten",
+        "description": "Nach dem Bestätigen erscheint „E-Bike Laden“ in der Seitenleiste. Akkus und Steckdosen legst du dort in den Einstellungen an."
+      }
+    },
+    "abort": { "already_configured": "E-Bike Laden ist schon eingerichtet.", "single_instance_allowed": "E-Bike Laden ist schon eingerichtet." }
+  }
+}

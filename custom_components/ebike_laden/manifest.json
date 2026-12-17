@@ -1,0 +1,15 @@
+{
+  "domain": "ebike_laden",
+  "name": "E-Bike Laden",
+  "after_dependencies": ["mobile_app", "switch"],
+  "codeowners": ["@Bitax"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/Bitax/ebike-laden",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Bitax/ebike-laden/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
