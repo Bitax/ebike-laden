@@ -1,6 +1,8 @@
 """Prüft die Integration in einem echten Home-Assistant-Kern."""
 
+import base64
 from datetime import timedelta
+import os
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
@@ -143,3 +145,47 @@ async def test_subscription_sends_history_once(ha, hass_ws_client):
     await setup_devices(hass, ws)
     event = (await client.receive_json())["event"]
     assert "history" not in event and event["batteries"][0]["name"] == "Haupt" and len(event["batteries"][0]["curve"]) == 20
+
+
+PNG = "data:image/png;base64," + base64.b64encode(
+    bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                  "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+).decode()
+SPOT = {"w": 800, "h": 500, "pts": [[0.4, 0.3], [0.6, 0.3], [0.6, 0.7], [0.4, 0.7]], "size": 1, "alpha": 0.6}
+
+
+async def test_own_image(ha):
+    hass, entry, ws, calls, later = ha
+    st, battery, socket = await setup_devices(hass, ws)
+    folder = hass.config.path(".storage", "ebike_laden_bilder")
+    res = await ws("save_image", item=battery, data=PNG, **SPOT)
+    assert res["success"] and res["result"]["v"] == 1
+    assert os.path.exists(f"{folder}/{battery}.png")
+    got = (await ws("image", item=battery))["result"]
+    assert got == {"v": 1, "data": PNG}
+    # Nur die Lage ändern, ohne neues Bild
+    res = await ws("save_image", item=battery, **{**SPOT, "alpha": 0.3}, show=False)
+    assert res["result"]["v"] == 1 and st["batteries"][0]["img"]["alpha"] == 0.3
+    bad = await ws("save_image", item=battery, data="data:image/png;base64,aGFsbG8=", **SPOT)
+    assert not bad["success"] and "PNG" in bad["error"]["message"]
+    fake = await ws("save_image", item=battery, data="data:image/png;base64,!!", **SPOT)
+    assert not fake["success"]
+    # Akku-Position wird mit dem Akku gespeichert
+    assert (await ws("save_battery", item=battery, name="Haupt", wh=800, eff=0.88, bike_type="mtb", color="#d1242b", spot="sitzrohr"))["success"]
+    assert st["batteries"][0]["spot"] == "sitzrohr" and st["batteries"][0]["img"]["v"] == 1
+    assert (await ws("delete_battery", item=battery))["success"]
+    await hass.async_block_till_done()
+    assert not os.path.exists(f"{folder}/{battery}.png")
+
+
+async def test_new_settings_and_remove_deletes_images(ha):
+    hass, entry, ws, calls, later = ha
+    st, battery, socket = await setup_devices(hass, ws)
+    assert (await ws("settings", curve=False, images=True))["success"]
+    assert st["settings"]["curve"] is False and st["settings"]["advanced"] is True
+    new = (await ws("save_battery", name="Zwei", wh=500, eff=0.88))["result"]
+    assert isinstance(new, str) and (await ws("save_image", item=new, data=PNG, **SPOT))["success"]
+    folder = hass.config.path(".storage", "ebike_laden_bilder")
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not os.path.exists(folder)

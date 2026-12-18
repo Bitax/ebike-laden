@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 from datetime import timedelta
 import logging
 import math
+from pathlib import Path
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -21,12 +24,37 @@ from .core import ChargeCore, ChargeError, Reading
 
 _LOGGER = logging.getLogger(__name__)
 
+IMAGE_FOLDER = "ebike_laden_bilder"
+MAX_IMAGE_BYTES = 3_000_000
+# Erkennungsmerkmal am Dateianfang, damit nur echte Bilder gespeichert werden
+IMAGE_TYPES = {"png": (b"\x89PNG\r\n\x1a\n", "image/png"), "webp": (b"RIFF", "image/webp"), "jpg": (b"\xff\xd8\xff", "image/jpeg")}
+
 POWER_UNITS = {"mW": 0.001, "W": 1.0, "kW": 1000.0}
 ENERGY_UNITS = {"Wh": 1.0, "kWh": 1000.0, "MWh": 1_000_000.0}
 
 
 def now_ms() -> float:
     return dt_util.utcnow().timestamp() * 1000
+
+
+def image_folder(hass: HomeAssistant) -> Path:
+    """Liegt neben den übrigen Daten und kommt so auch mit in jede Sicherung von Home Assistant."""
+    return Path(hass.config.path(".storage", IMAGE_FOLDER))
+
+
+def decode_image(data: str) -> tuple[bytes, str]:
+    """Bild aus der Oberfläche (data:image/…;base64,…) prüfen. Gibt Inhalt und Dateiendung zurück."""
+    head, _, body = data.partition(",")
+    try:
+        raw = base64.b64decode(body, validate=True)
+    except (binascii.Error, ValueError):
+        raise ChargeError("Das Bild ließ sich nicht lesen. Versuch ein anderes.") from None
+    if len(raw) > MAX_IMAGE_BYTES:
+        raise ChargeError("Das Bild ist zu groß. Nimm bitte ein kleineres.")
+    for ext, (magic, mime) in IMAGE_TYPES.items():
+        if head == f"data:{mime};base64" and raw.startswith(magic) and (ext != "webp" or raw[8:12] == b"WEBP"):
+            return raw, ext
+    raise ChargeError("Nur PNG-, JPG- oder WebP-Bilder gehen.")
 
 
 class ChargeManager:
@@ -175,6 +203,52 @@ class ChargeManager:
             self._watch()
         self._save(0)
         self.push()
+
+    # ── Eigenes Fahrradbild ──
+
+    def _image_path(self, item: str, ext: str) -> Path:
+        return image_folder(self.hass) / f"{item}.{ext}"
+
+    async def async_save_image(self, item: str, data: str | None, meta: dict) -> dict:
+        self.core.battery(item)
+        raw, ext = decode_image(data) if data else (None, None)
+        old = (self.core.battery(item).get("img") or {}).get("ext")
+        img = self.core.set_image(item, meta["w"], meta["h"], meta["pts"], meta["size"], meta["alpha"], meta["show"], ext)
+        if raw is not None:
+            path = self._image_path(item, ext)
+
+            def write() -> None:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_bytes(raw)
+                tmp.replace(path)
+                if old and old != ext:
+                    self._image_path(item, old).unlink(missing_ok=True)
+
+            await self.hass.async_add_executor_job(write)
+        return img
+
+    async def async_image(self, item: str) -> dict[str, Any]:
+        img = self.core.battery(item).get("img")
+        if not img:
+            raise ChargeError("Für diesen Akku ist kein Bild gespeichert.")
+        path = self._image_path(item, img["ext"])
+        try:
+            raw = await self.hass.async_add_executor_job(path.read_bytes)
+        except OSError:
+            raise ChargeError("Das Bild fehlt. Füg es bitte neu ein.") from None
+        return {"v": img["v"], "data": f"data:{IMAGE_TYPES[img['ext']][1]};base64,{base64.b64encode(raw).decode()}"}
+
+    async def async_delete_image(self, item: str) -> None:
+        old = self.core.drop_image(item)
+        if old:
+            await self.hass.async_add_executor_job(self._image_path(item, old["ext"]).unlink, True)
+
+    async def async_delete_battery(self, item: str) -> None:
+        img = self.core.battery(item).get("img")
+        self.core.delete_battery(item)
+        if img:
+            await self.hass.async_add_executor_job(self._image_path(item, img["ext"]).unlink, True)
 
     # ── Daten für die Oberfläche ──
 

@@ -252,3 +252,41 @@ def test_calibrate():
     w.core.calibrate(item, 78)
     b = w.core.state["batteries"][0]
     assert b["soc"] == 78 and 0.85 < b["eff"] < 0.88
+
+
+def test_data_from_1_0_0_is_kept():
+    """Gespeicherter Stand der Version 1.0.0 ohne Akku-Position, Bild und neue Einstellungen."""
+    old = {
+        "settings": {"price": 0.3, "max_hours": 6, "notify": "", "default_target": 90, "default_battery": "a1", "theme": "hell", "advanced": True},
+        "batteries": [{"id": "a1", "name": "Haupt", "bike": "Cube", "type": "mtb", "color": "#2b7d6b", "wh": 750, "eff": 0.9, "soc": 40.0}],
+        "sockets": [], "sessions": [], "history": [{"id": "h1"}], "pending_off": {},
+    }
+    core = ChargeCore(old, lambda k: None, lambda k: None, lambda t: None)
+    st = core.state
+    assert st["settings"]["advanced"] and st["settings"]["curve"] and st["settings"]["images"]
+    assert st["settings"]["price"] == 0.3 and st["history"] == [{"id": "h1"}]
+    assert st["batteries"][0]["wh"] == 750 and st["batteries"][0].get("img") is None
+    core.save_battery("a1", "Haupt", "Cube", "mtb", "#2b7d6b", 750, 0.9, False, "doppel")
+    assert st["batteries"][0]["spot"] == "doppel" and st["batteries"][0]["eff"] == 0.9
+
+
+def test_battery_spot_and_image():
+    w = World()
+    core = w.core
+    item = core.save_battery(None, "Drei", "", "trekking", "#2b7d6b", 500, 0.88, False, "gepaeck")
+    assert core.battery(item)["spot"] == "gepaeck" and core.battery(item)["img"] is None
+    with pytest.raises(ChargeError):
+        core.save_battery(item, "Drei", "", "trekking", "#2b7d6b", 500, 0.88, False, "lenker")
+    pts = [[0.4, 0.3], [0.6, 0.3], [0.6, 0.7], [0.4, 0.7]]
+    with pytest.raises(ChargeError, match="zuerst ein Bild"):
+        core.set_image(item, 800, 500, pts, 1, 0.6, True, None)
+    img = core.set_image(item, 800, 500, pts, 0.9, 0.6, True, "webp")
+    assert img["v"] == 1 and img["ext"] == "webp" and img["show"]
+    img = core.set_image(item, 800, 500, pts, 0.9, 0.3, False, None)
+    assert img["v"] == 1 and img["ext"] == "webp" and img["alpha"] == 0.3 and not img["show"]
+    for bad in ([[0.4, 0.3]] * 3, [[0.4, 1.3]] * 4):
+        with pytest.raises(ChargeError):
+            core.set_image(item, 800, 500, bad, 1, 0.6, True, None)
+    with pytest.raises(ChargeError):
+        core.set_image(item, 800, 500, pts, 0.2, 0.6, True, None)
+    assert core.drop_image(item)["ext"] == "webp" and core.battery(item)["img"] is None

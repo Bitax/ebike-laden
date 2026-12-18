@@ -1,7 +1,7 @@
 """Konstanten."""
 
 DOMAIN = "ebike_laden"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 PANEL_URL = "ebike-laden"
 PANEL_COMPONENT = "ebike-laden-panel"

@@ -13,7 +13,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, SIGNAL_UPDATE
-from .core import THEMES, ChargeError
+from .core import BATTERY_SPOTS, THEMES, ChargeError
 from .manager import ChargeManager, now_ms
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(min=0, max=100))
@@ -80,12 +80,30 @@ def async_register_websocket(hass: HomeAssistant) -> None:
             vol.Required("wh"): NUMBER,
             vol.Required("eff"): NUMBER,
             vol.Optional("standard", default=False): cv.boolean,
+            vol.Optional("spot", default=None): vol.Any(None, vol.In(BATTERY_SPOTS)),
         },
         lambda m, d: m.core.save_battery(
-            d.get("item"), d["name"], d["bike"], d["bike_type"], d["color"], d["wh"] or 0, d["eff"] or 0, d["standard"]
+            d.get("item"), d["name"], d["bike"], d["bike_type"], d["color"], d["wh"] or 0, d["eff"] or 0, d["standard"], d["spot"]
         ),
     )
-    command("delete_battery", item, lambda m, d: m.core.delete_battery(d["item"]))
+    command("delete_battery", item, lambda m, d: m.async_delete_battery(d["item"]))
+    point = vol.All(vol.ExactSequence([vol.Coerce(float), vol.Coerce(float)]))
+    command(
+        "save_image",
+        {
+            **item,
+            vol.Optional("data"): vol.Any(None, vol.All(str, vol.Length(max=4_200_000))),
+            vol.Required("w"): vol.Coerce(int),
+            vol.Required("h"): vol.Coerce(int),
+            vol.Required("pts"): vol.All([point], vol.Length(min=4, max=4)),
+            vol.Required("size"): vol.Coerce(float),
+            vol.Required("alpha"): vol.Coerce(float),
+            vol.Optional("show", default=True): cv.boolean,
+        },
+        lambda m, d: m.async_save_image(d["item"], d.get("data"), d),
+    )
+    command("delete_image", item, lambda m, d: m.async_delete_image(d["item"]))
+    command("image", item, lambda m, d: m.async_image(d["item"]), changes=False)
     command(
         "save_socket",
         {
@@ -108,6 +126,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
             vol.Optional("notify"): cv.string,
             vol.Optional("theme"): vol.In(THEMES),
             vol.Optional("advanced"): cv.boolean,
+            vol.Optional("curve"): cv.boolean,
+            vol.Optional("images"): cv.boolean,
         },
         lambda m, d: m.core.update_settings(d),
     )
