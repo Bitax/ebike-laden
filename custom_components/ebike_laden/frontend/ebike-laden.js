@@ -108,6 +108,7 @@ const photo = (url, m, soc, charging, key, edit) => {
   ${edit ? `<polygon points="${pp}" fill="none" stroke="var(--pri)" stroke-width="${(2.5 * k).toFixed(1)}" stroke-dasharray="${(8 * k).toFixed(1)} ${(5 * k).toFixed(1)}" stroke-linejoin="round"/>${P.map(([x, y], i) => `<circle data-h="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(11 * k).toFixed(1)}" fill="#fff" stroke="var(--pri)" stroke-width="${(4 * k).toFixed(1)}" aria-label="Ecke ${i + 1} vom Akku"/>`).join("")}`
     : `<polygon points="${pp}" fill="none" stroke="${c}" stroke-opacity="${Math.max(.45, m.alpha)}" stroke-width="${(2.2 * k).toFixed(1)}" stroke-linejoin="round"/>`}</svg>`;
 };
+const pick = m => ({ w: m.w, h: m.h, pts: m.pts, size: m.size, alpha: m.alpha }); // nur was beim Speichern zählt
 const IMGS = {}; // geladene Bilder je Akku, von App und Karten gemeinsam genutzt
 
 /* Weißen Hintergrund vom Rand aus durchsichtig machen, dazu rein weiße Lücken im Rahmen. Kleine weiße Stellen am Rad bleiben stehen */
@@ -539,7 +540,7 @@ nav .tabs button{flex:1;min-height:54px;border-radius:28px;font-size:13px;displa
       if (!id) return;
       const item = typeof id === "string" ? id : f.id, old = this.s.batteries.find(x => x.id === item)?.img, im = f.img;
       // Bild nur schicken, wenn es neu ist. Sonst reicht die Lage des Akkus und ob es angezeigt wird
-      if ((im || (old && this.adv("images") && old.show !== !!f.photo)) && !(await this.call("save_image", { item, data: im?.data || null, ...(im ? im.m : old), show: !!f.photo }))) { if (!f.id) f.id = item; return; }
+      if ((im || (old && this.adv("images") && old.show !== !!f.photo)) && !(await this.call("save_image", { item, data: im?.data || null, ...pick(im ? im.m : old), show: !!f.photo }))) { if (!f.id) f.id = item; return; }
       if (im?.data && !IMGS[item]?.url) IMGS[item] = { ...IMGS[item], url: im.url };
       u.sheet = null; return this.draw();
     }
