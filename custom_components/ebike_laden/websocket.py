@@ -99,6 +99,9 @@ def async_register_websocket(hass: HomeAssistant) -> None:
             vol.Required("size"): vol.Coerce(float),
             vol.Required("alpha"): vol.Coerce(float),
             vol.Optional("show", default=True): cv.boolean,
+            # Werte, die der Server selbst vergibt. Schickt die Oberfläche sie mit, werden sie ignoriert
+            vol.Optional("v"): object,
+            vol.Optional("ext"): object,
         },
         lambda m, d: m.async_save_image(d["item"], d.get("data"), d),
     )

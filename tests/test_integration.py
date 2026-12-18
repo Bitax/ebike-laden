@@ -163,6 +163,9 @@ async def test_own_image(ha):
     assert os.path.exists(f"{folder}/{battery}.png")
     got = (await ws("image", item=battery))["result"]
     assert got == {"v": 1, "data": PNG}
+    # Gespeichertes Bild bearbeiten: die Oberfläche von 1.1.0 schickte dabei auch v und ext mit
+    res = await ws("save_image", item=battery, **{**SPOT, "size": 0.8}, v=1, ext="png")
+    assert res["success"] and st["batteries"][0]["img"]["size"] == 0.8 and st["batteries"][0]["img"]["ext"] == "png"
     # Nur die Lage ändern, ohne neues Bild
     res = await ws("save_image", item=battery, **{**SPOT, "alpha": 0.3}, show=False)
     assert res["result"]["v"] == 1 and st["batteries"][0]["img"]["alpha"] == 0.3

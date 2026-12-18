@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.2.0
+
+- Behoben: Ein schon gespeichertes eigenes Bild ließ sich nicht mehr ändern. Beim Speichern nach dem Verschieben eines Reglers oder der Punkte kam die Meldung „not a valid option at 'ext'“.
+
 ## 1.1.0
 
 - **Eigenes Fahrradbild:** Bei jedem Akku kannst du ein PNG oder JPG von deinem Rad einfügen. Du markierst den Akku mit vier Punkten, dort füllt er sich beim Laden grün. Größe und Deckkraft der Füllung sind einstellbar, ein weißer Hintergrund lässt sich ausblenden. Das Bild erscheint in der App und auf den Dashboard-Karten.
