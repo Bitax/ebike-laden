@@ -1,5 +1,7 @@
 # E-Bike Laden für Home Assistant
 
+[![Tests](https://github.com/Bitax/ebike-laden/actions/workflows/tests.yml/badge.svg)](https://github.com/Bitax/ebike-laden/actions/workflows/tests.yml) [![Prüfung](https://github.com/Bitax/ebike-laden/actions/workflows/validate.yml/badge.svg)](https://github.com/Bitax/ebike-laden/actions/workflows/validate.yml) [![Version](https://img.shields.io/github/v/release/Bitax/ebike-laden)](https://github.com/Bitax/ebike-laden/releases)
+
 Lädt E-Bike-Akkus über eine messende Steckdose genau bis zu dem Stand, den du willst, zum Beispiel 80 %. Du trägst den aktuellen Akkustand ein, wählst das Ziel und startest. Den Rest macht Home Assistant.
 
 | Laden | Ladekurve | Bilder und Farben |
@@ -28,6 +30,10 @@ Du brauchst Home Assistant 2024.11 oder neuer, HACS und eine schaltbare Steckdos
 4. Home Assistant neu starten (Einstellungen → System → oben rechts).
 5. **Einstellungen → Geräte & Dienste → Integration hinzufügen → E-Bike Laden**.
 6. Die Seite einmal neu laden. Links steht jetzt **E-Bike Laden**.
+
+### Updates
+
+Neue Versionen zeigt HACS von selbst an. Was sich geändert hat, steht in den [Änderungen](CHANGELOG.md). Nach einem Update Home Assistant neu starten.
 
 ### Einrichten
 
