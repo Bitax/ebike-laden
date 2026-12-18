@@ -1,30 +1,35 @@
-name: Version veröffentlichen
+name: Version prüfen
 
-# Neue Version: in manifest.json "version" erhöhen, oben in CHANGELOG.md
-# einen Abschnitt "## X.Y.Z" schreiben, dann den Tag vX.Y.Z pushen.
+# Neue Version: in manifest.json und const.py "version" erhöhen, oben in CHANGELOG.md
+# einen Abschnitt "## X.Y.Z" schreiben. Dann auf GitHub unter Releases eine neue
+# Version mit dem Tag vX.Y.Z anlegen. Ohne eigenen Text kommt er aus CHANGELOG.md.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Version prüfen
+      - name: Versionsnummern vergleichen
         run: |
           tag="${GITHUB_REF_NAME#v}"
           manifest=$(jq -r .version custom_components/ebike_laden/manifest.json)
           const=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' custom_components/ebike_laden/const.py)
           if [ "$tag" != "$manifest" ] || [ "$tag" != "$const" ]; then
-            echo "::error::Tag $tag, manifest.json $manifest und const.py $const stimmen nicht überein"; exit 1
+            echo "::error::Tag $tag, manifest.json $manifest und const.py $const stimmen nicht überein. HACS würde die falsche Version anzeigen."
+            exit 1
           fi
-          awk -v v="## $tag" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
-          [ -s notes.md ] || { echo "::error::In CHANGELOG.md fehlt der Abschnitt ## $tag"; exit 1; }
-      - name: Release anlegen
+      - name: Text aus CHANGELOG.md übernehmen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+          BODY: ${{ github.event.release.body }}
+        run: |
+          [ -z "$BODY" ] || exit 0
+          tag="${GITHUB_REF_NAME#v}"
+          awk -v v="## $tag" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] && gh release edit "$GITHUB_REF_NAME" --notes-file notes.md || echo "::warning::In CHANGELOG.md fehlt ## $tag"
