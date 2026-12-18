@@ -23,6 +23,7 @@ MAX_HISTORY = 1000
 MAX_WITH_POINTS = 60
 
 BIKE_TYPES = ("mtb", "trekking", "tief", "holland", "kinder", "lasten")
+BATTERY_SPOTS = ("unterrohr", "rahmen", "gepaeck", "sitzrohr", "doppel")
 THEMES = ("auto", "hell", "dunkel")
 
 DEFAULT_SETTINGS: dict[str, Any] = {
@@ -32,7 +33,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "default_target": 80,
     "default_battery": None,
     "theme": "auto",
-    "advanced": False,
+    "advanced": False,  # Hauptschalter der Erweiterten Anzeige
+    "curve": True,  # Ladekurve, nur bei Erweiterter Anzeige
+    "images": True,  # eigene Fahrradbilder, nur bei Erweiterter Anzeige
 }
 
 
@@ -364,7 +367,10 @@ class ChargeCore:
 
     # ── Verwalten ──
 
-    def save_battery(self, item: str | None, name: str, bike: str, bike_type: str, color: str, wh: float, eff: float, standard: bool) -> None:
+    def save_battery(
+        self, item: str | None, name: str, bike: str, bike_type: str, color: str, wh: float, eff: float, standard: bool,
+        spot: str | None = None,
+    ) -> str:
         name, bike = name.strip()[:40], bike.strip()[:40]
         if not name:
             raise ChargeError("Gib dem Akku einen Namen.")
@@ -374,7 +380,9 @@ class ChargeCore:
             raise ChargeError("Der Wirkungsgrad muss zwischen 60 und 100 % liegen.")
         if bike_type not in BIKE_TYPES or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
             raise ChargeError("Dieses Bild oder diese Farbe kenne ich nicht.")
-        values = {"name": name, "bike": bike, "type": bike_type, "color": color.lower(), "wh": wh}
+        if spot is not None and spot not in BATTERY_SPOTS:
+            raise ChargeError("Diese Akku-Position kenne ich nicht.")
+        values = {"name": name, "bike": bike, "type": bike_type, "color": color.lower(), "wh": wh, "spot": spot}
         if item:
             b = self.battery(item)
             new_eff = round(b["eff"] * 100) != round(eff * 100)
@@ -385,9 +393,38 @@ class ChargeCore:
                 b["eff"] = eff
         else:
             item = _new_id()
-            self.state["batteries"].append({"id": item, **values, "eff": eff, "soc": 50.0})
+            self.state["batteries"].append({"id": item, **values, "eff": eff, "soc": 50.0, "img": None})
         if standard or self.state["settings"]["default_battery"] is None:
             self.state["settings"]["default_battery"] = item
+        return item
+
+    # ── Eigenes Fahrradbild ──
+
+    def set_image(
+        self, item: str, width: int, height: int, points: list, size: float, alpha: float, show: bool, ext: str | None
+    ) -> dict:
+        """Lage des Akkus im Bild merken. ext ist gesetzt, wenn eine neue Bilddatei dazukommt."""
+        b = self.battery(item)
+        old = b.get("img")
+        if ext is None and not old:
+            raise ChargeError("Wähl zuerst ein Bild aus.")
+        if not (16 <= width <= 4000 and 16 <= height <= 4000):
+            raise ChargeError("Das Bild hat eine ungewöhnliche Größe. Versuch ein anderes.")
+        if len(points) != 4 or any(len(p) != 2 or not all(0 <= c <= 1 for c in p) for p in points):
+            raise ChargeError("Markier den Akku mit vier Punkten auf dem Bild.")
+        if not (0.4 <= size <= 1 and 0.1 <= alpha <= 1):
+            raise ChargeError("Größe oder Deckkraft liegt außerhalb des Bereichs.")
+        b["img"] = {
+            "v": (old or {}).get("v", 0) + (1 if ext else 0), "ext": ext or old["ext"], "w": int(width), "h": int(height),
+            "pts": [[round(float(x), 4), round(float(y), 4)] for x, y in points],
+            "size": round(size, 3), "alpha": round(alpha, 3), "show": bool(show),
+        }
+        return b["img"]
+
+    def drop_image(self, item: str) -> dict | None:
+        b = self.battery(item)
+        old, b["img"] = b.get("img"), None
+        return old
 
     def delete_battery(self, item: str) -> None:
         b = self.battery(item)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
@@ -11,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL, STORAGE_KEY, STORAGE_VERSION, VERSION
-from .manager import ChargeManager
+from .manager import ChargeManager, image_folder
 from .websocket import async_register_websocket
 
 MODULE_URL = f"{STATIC_URL}/ebike-laden.js?v={VERSION}"
@@ -62,3 +63,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         if item in sockets and hass.services.has_service("switch", "turn_off"):
             await hass.services.async_call("switch", "turn_off", {"entity_id": sockets[item]}, blocking=False)
     await store.async_remove()
+    await hass.async_add_executor_job(shutil.rmtree, image_folder(hass), True)

@@ -14,6 +14,8 @@ Lädt E-Bike-Akkus über eine messende Steckdose genau bis zu dem Stand, den du 
 
 - **Ladeziel:** 80 %, 90 %, 100 % oder ein eigener Wert, auch während des Ladens änderbar
 - **Mehrere Akkus und Steckdosen:** jeder Akku mit eigenem Namen, Bild und eigener Farbe, mehrere laden gleichzeitig
+- **Eigenes Fahrradbild:** ein Foto oder PNG von deinem Rad, auf dem sich der Akku beim Laden füllt (Einstellungen → Erweiterte Anzeige)
+- **Akku-Position:** bei den Zeichnungen Unterrohr, im Rahmen, Gepäckträger, Sitzrohr oder Doppelakku
 - **Restzeit, die dazulernt:** aus den letzten fünf Ladungen jedes Akkus
 - **Ladekurve:** Leistung und Akkustand mit Vorhersage (Einstellungen → Erweiterte Anzeige)
 - **Verlauf und Statistik:** kWh, Kosten, Dauer, volle Zyklen
@@ -33,13 +35,24 @@ Du brauchst Home Assistant 2024.11 oder neuer, HACS und eine schaltbare Steckdos
 
 ### Updates
 
-Neue Versionen zeigt HACS von selbst an. Was sich geändert hat, steht in den [Änderungen](CHANGELOG.md). Nach einem Update Home Assistant neu starten.
+Neue Versionen zeigt HACS von selbst an. Was sich geändert hat, steht in den [Änderungen](CHANGELOG.md). Nach einem Update Home Assistant neu starten. Akkus, Steckdosen, Verlauf, Einstellungen und Bilder bleiben dabei erhalten.
 
 ### Einrichten
 
 1. Akku anlegen: Name, Kapazität in Wh (steht auf dem Akku), Bild und Farbe.
 2. In den Einstellungen die Steckdose hinzufügen und Schalter, Watt-Sensor und kWh-Zähler auswählen.
 3. Strompreis, Höchstzeit und das Handy für die Nachricht einstellen.
+
+### Eigenes Fahrradbild
+
+1. **Einstellungen → Erweiterte Anzeige** einschalten. Darunter muss **Eigene Fahrradbilder** an sein.
+2. Den Akku bearbeiten und unter „Fahrradbild“ auf **Eigenes Bild** tippen.
+3. Ein Bild wählen. Am besten ist ein PNG ohne Hintergrund. Am iPhone geht das so: Foto in der Fotos-App öffnen, lange auf das Rad drücken und „Kopieren“ oder „Teilen“ wählen. Bei einem JPG mit weißem Hintergrund schaltest du **Weißen Hintergrund ausblenden** ein.
+4. Die vier Punkte auf die Ecken vom Akku ziehen, Größe und Deckkraft einstellen, **Übernehmen** und den Akku speichern.
+
+Das Bild wird verkleinert und nur in deinem Home Assistant gespeichert (im Ordner `.storage/ebike_laden_bilder`, also auch in jeder Sicherung). Ist die Erweiterte Anzeige aus, zeigt die App wieder die Zeichnung.
+
+![Akku-Positionen](docs/akku-position.png)
 
 ### Karte ins Dashboard
 
